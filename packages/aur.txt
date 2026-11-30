@@ -1,0 +1,13 @@
+# Dotfilesv2 - optional AUR packages (install with yay or paru)
+# The GTK theme and icon theme are bundled in themes/ and installed by
+# ./install.sh --themes, so they are not listed here.
+#
+# Install: yay -S --needed - < packages/aur.txt
+
+# Calendar popup for the Polybar clock
+gsimplecal
+
+# Optional extras
+# visual-studio-code-bin
+# google-chrome
+# spotify
