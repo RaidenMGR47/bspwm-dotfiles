@@ -1,4 +1,4 @@
-# Dotfilesv2 — BSPWM Rice for Arch Linux
+# BSPWM Dotfiles — Arch Linux
 
 A Catppuccin Mocha Red BSPWM setup with Polybar, Rofi, Picom, Alacritty/Kitty
 and Neovim, organized so it can be installed, read and modified without
@@ -14,7 +14,7 @@ guessing where each file belongs.
 ## Repository layout
 
 ```text
-Dotfilesv2/
+bspwm-dotfiles/
 ├── .config/                 # Everything that belongs in ~/.config
 │   ├── alacritty/           # Terminal
 │   ├── bspwm/               # bspwmrc + Wallpaper6.jpg
@@ -57,8 +57,8 @@ so there are no loose files at the repository root.
 ### Quick install (Arch Linux)
 
 ```bash
-git clone https://github.com/Pranay-Lad/Dotfilesv2.git ~/Dotfilesv2
-cd ~/Dotfilesv2
+git clone https://github.com/RaidenMGR47/bspwm-dotfiles.git ~/bspwm-dotfiles
+cd ~/bspwm-dotfiles
 ./install.sh --full
 ```
 
