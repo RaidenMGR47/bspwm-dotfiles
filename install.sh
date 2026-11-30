@@ -148,9 +148,16 @@ install_themes() {
 }
 
 filter_available() {
+    local available
+    available="$(pacman -Slq 2>/dev/null || true)"
+    if [ -z "$available" ]; then
+        log_warn "Pacman sync databases appear empty; run 'sudo pacman -Syu' first." >&2
+        return 0
+    fi
+
     local pkg
     for pkg in "$@"; do
-        if pacman -Si -- "$pkg" >/dev/null 2>&1; then
+        if printf '%s\n' "$available" | grep -Fxq -- "$pkg"; then
             printf '%s\n' "$pkg"
         else
             log_warn "Not in official repos, skipping: $pkg" >&2

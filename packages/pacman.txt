@@ -67,7 +67,7 @@ network-manager-applet
 # --- Fonts ---
 ttf-jetbrains-mono-nerd
 ttf-firacode-nerd
-ttf-font-awesome
+otf-font-awesome
 noto-fonts
 noto-fonts-emoji
 noto-fonts-cjk

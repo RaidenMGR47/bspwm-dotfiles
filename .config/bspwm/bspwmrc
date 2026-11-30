@@ -49,6 +49,9 @@ xset s noblank
 
 # Autostart (guarded so `bspc wm -r` does not duplicate processes)
 command -v feh >/dev/null 2>&1 && feh --bg-scale "$HOME/.config/bspwm/Wallpaper6.jpg" &
-pgrep -x picom > /dev/null || picom --config "$HOME/.config/picom/picom.conf" &
+# Picom's GLX backend blacks out the screen in many VMs (e.g. VirtualBox)
+if ! command -v systemd-detect-virt >/dev/null 2>&1 || ! systemd-detect-virt --vm -q; then
+    pgrep -x picom > /dev/null || picom --config "$HOME/.config/picom/picom.conf" &
+fi
 pgrep -x polybar > /dev/null || polybar -r main &
 pgrep -x dunst > /dev/null || dunst &
