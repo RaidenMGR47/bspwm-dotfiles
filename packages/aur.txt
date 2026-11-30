@@ -4,10 +4,9 @@
 #
 # Install: yay -S --needed - < packages/aur.txt
 
-# Calendar popup for the Polybar clock
-gsimplecal
-
 # Optional extras
+# light
+# zscroll
 # visual-studio-code-bin
 # google-chrome
 # spotify

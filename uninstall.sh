@@ -220,11 +220,11 @@ restore_backup() {
     for item in "$dir"/*; do
         name="$(basename "$item")"
 
-        if [ "$name" = ".xinitrc" ]; then
-            dest="$XINITRC"
-        else
-            dest="$CONFIG_DIR/$name"
-        fi
+        case "$name" in
+            .xinitrc)      dest="$XINITRC" ;;
+            bt_connect.sh) dest="$HOME/.local/bin/bt_connect.sh" ;;
+            *)             dest="$CONFIG_DIR/$name" ;;
+        esac
 
         if { [ -e "$dest" ] || [ -L "$dest" ]; } && ! scheduled_for_removal "$dest"; then
             log_warn "Skipping $name: $dest already exists"

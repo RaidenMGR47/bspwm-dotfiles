@@ -31,6 +31,7 @@ bspwm-dotfiles/
 ├── bin/
 │   └── bt_connect.sh        # Optional Bluetooth CLI helper -> ~/.local/bin
 ├── docs/
+│   ├── hardware-notes.md    # Machine-specific EDID and keymap notes
 │   └── screenshot.png
 ├── extras/
 │   └── firefox/
@@ -135,14 +136,18 @@ installer marker. It never removes packages or unrelated user data.
 ## Post-install
 
 1. Start X with `startx`, or point your display manager at `bspwm`.
-2. **Bluetooth**: `Super + Shift + C` opens Blueman. The `--bluetooth` flag is
+2. **Services**: `install.sh --packages` enables `bluetooth.service` and
+   `NetworkManager.service` (skipping `NetworkManager` if another network service
+   is already enabled).
+3. **Bluetooth**: `Super + Shift + C` opens Blueman. The `--bluetooth` flag is
    only for the optional CLI helper; with it, create `~/.config/bt_device_mac`
    with your device MAC, or run `bt_connect.sh XX:XX:XX:XX:XX:XX`. Blueman does
    not need either file.
-3. **Brightness**: `light` may need udev rules; the Rofi applet automatically
-   falls back to `brightnessctl`.
-4. Make sure `~/.local/bin` is in your `PATH` (it is by default for bash and
-   fish on Arch).
+4. **Brightness**: handled with `brightnessctl` (both in `sxhkd` media keys and
+   the Rofi brightness applet, with fallback to `light` if installed).
+5. If you use `--bluetooth`, make sure `~/.local/bin` is in your `PATH` (on Arch
+   Linux, bash does not add `~/.local/bin` to `PATH` by default; add
+   `export PATH="$HOME/.local/bin:$PATH"` to `~/.bash_profile` or `~/.bashrc`).
 
 ---
 
@@ -158,7 +163,7 @@ installer marker. It never removes packages or unrelated user data.
 | `Super + Escape`         | Reload SXHKD                            |
 | `Super + Shift + C`      | Open Blueman (Bluetooth manager)        |
 | `Super + E`              | Firefox                                 |
-| `Super + Shift + D`      | Spotify                                 |
+| `Super + Shift + D`      | Spotify (`spotify-launcher`)            |
 | `Super + Shift + E`      | Firefox → YouTube                       |
 | `Super + Shift + P`      | Firefox private window                  |
 | `Super + Shift + X`      | Rofi power menu (type-2)                |
@@ -174,6 +179,8 @@ installer marker. It never removes packages or unrelated user data.
 | `XF86AudioRaiseVolume`   | Volume +5%                              |
 | `XF86AudioLowerVolume`   | Volume −5%                              |
 | `XF86AudioMute`          | Mute                                    |
+| `XF86MonBrightnessUp`    | Brightness +5%                          |
+| `XF86MonBrightnessDown`  | Brightness −5%                          |
 
 ### Window management
 
@@ -230,7 +237,7 @@ brackets are on the Shift level, hence the extra `Shift`.
 | Shell            | Fish config (optional; the rice works with any shell)        |
 | Notifications    | Dunst                                                        |
 | Audio            | PipeWire + WirePlumber, controlled with `pactl`              |
-| Brightness       | `light` with `brightnessctl` fallback                        |
+| Brightness       | `brightnessctl` (with `light` fallback if installed)         |
 | Bluetooth        | BlueZ + Blueman                                              |
 | Fonts            | JetBrainsMono Nerd Font, FiraCode Nerd Font, Font Awesome 6  |
 
@@ -277,51 +284,20 @@ The GTK theme folder **must keep its exact name**,
 
 ---
 
-## Monitor and keyboard on the BenQ G925HDA machine
+## Hardware-specific notes
 
-The BenQ G925HDA is connected through a **DVI-I → VGA adapter without DDC**, so
-the kernel cannot read its EDID and the R5 430 VBIOS does not expose
-1366x768. On this machine the fix is applied at the kernel/initramfs level, not
-inside this repository:
-
-- Kernel parameters:
-  `drm.edid_firmware=DVI-I-1:edid/benq-g925hda.bin video=DVI-I-1:1366x768@60e fbcon=nodefer`
-- Initramfs drop-in `/etc/mkinitcpio.conf.d/10-monitor-benq.conf`:
-  `MODULES+=(amdgpu)` and `FILES+=(/usr/lib/firmware/edid/benq-g925hda.bin)`
-- EDID file: `/usr/lib/firmware/edid/benq-g925hda.bin` (128-byte EDID,
-  SHA-256 `857d5dcd1913f1f7d936b70783cb7e23795a6a64baeba096d8d395bf6be05c4a`)
-- Rebuild after changing it with `sudo mkinitcpio -P`, then reboot.
-- Verify with `xrandr --query`: `DVI-I-1` should be connected at 1366x768.
-
-`bspwmrc` then runs `xrandr --output DVI-I-1 --primary --auto`, which keeps the
-mode injected by the kernel. No EDID command belongs in `bspwmrc`, and the
-repository intentionally does not modify `/etc` or the initramfs.
-
-The keyboard layout is also system-wide, outside the repo. On the installed
-system (not inside the chroot):
-
-```bash
-sudo localectl set-x11-keymap latam
-localectl status
-```
-
-This writes `/etc/X11/xorg.conf.d/00-keyboard.conf`, which Xorg reads before
-starting bspwm. Do not add `setxkbmap` to `bspwmrc`; it would duplicate or
-override the system setting. If your keyboard is not Latin American, set your
-own layout with `localectl`; the rice does not depend on `latam`.
-
-One shortcut is adapted to `latam`: `[` and `]` are on the Shift level, so the
-desktop navigation is `Super + Shift + [` / `Super + Shift + ]` instead of
-`Super + [` / `Super + ]`.
+Machine-specific notes for the BenQ G925HDA (`drm.edid_firmware`) and the
+system-wide `latam` keyboard setup have been moved to
+[docs/hardware-notes.md](docs/hardware-notes.md).
 
 ---
 
 ## Known limitations
 
-- The bar renders on the primary monitor only.
-- `light` needs udev rules on some laptops; use `brightnessctl` if it fails.
-- The Rofi window switcher requires `wmctrl`.
-- The clock popup requires `gsimplecal`.
+- The bar renders on the primary monitor only; multi-monitor setups configure up
+  to the first two connected outputs automatically.
+- The Rofi window switcher requires `wmctrl` (included in `packages/pacman.txt`).
+- The clock popup requires `gsimplecal` (included in `packages/pacman.txt`).
 - Power actions use `systemctl` and need a working logind/polkit setup.
 
 ---

@@ -25,6 +25,7 @@ picom
 polybar
 rofi
 dmenu
+feh
 
 # --- File manager ---
 thunar
@@ -42,7 +43,6 @@ playerctl
 
 # --- Brightness & battery ---
 brightnessctl
-light
 acpi
 xfce4-power-manager
 
@@ -93,12 +93,17 @@ git
 base-devel
 github-cli
 lazygit
+nodejs
+npm
 
 # --- Lock screen (used by Rofi power menus) ---
 i3lock
 
-# --- Media ---
+# --- Browser & media ---
+firefox
 spotify-launcher
 
-# --- Rofi window switcher ---
+# --- Polybar & Rofi utilities ---
+gsimplecal
 wmctrl
+xdg-user-dirs

@@ -9,16 +9,18 @@
 source "$HOME"/.config/rofi/applets/shared/theme.bash
 theme="$type/$style"
 
-# Brightness Info (try light, fallback to brightnessctl)
-if command -v light &>/dev/null; then
-    backlight="$(printf "%.0f\n" $(light -G 2>/dev/null || echo 50))"
+# Brightness Info (try brightnessctl, fallback to light)
+if command -v brightnessctl &>/dev/null; then
+    info="$(brightnessctl -m -c backlight info 2>/dev/null | head -n1 || true)"
+    if [[ -n "$info" ]]; then
+        card="$(printf '%s' "$info" | cut -d',' -f1)"
+        backlight="$(printf '%s' "$info" | cut -d',' -f4 | tr -d '%')"
+    fi
+    card="${card:-auto}"
+    backlight="${backlight:-50}"
+elif command -v light &>/dev/null; then
+    backlight="$(printf "%.0f\n" "$(light -G 2>/dev/null || echo 50)")"
     card="$(light -L 2>/dev/null | grep 'backlight' | head -n1 | cut -d'/' -f3 || echo 'auto')"
-elif command -v brightnessctl &>/dev/null; then
-    # brightnessctl returns current/max, e.g. "500/1000"
-    current=$(brightnessctl -m -d $(brightnessctl -l | head -n1 | cut -d',' -f1) get 2>/dev/null | cut -d',' -f4 | tr -d '%')
-    max=$(brightnessctl -m -d $(brightnessctl -l | head -n1 | cut -d',' -f1) max 2>/dev/null | cut -d',' -f4)
-    backlight=$(printf "%.0f\n" $(echo "scale=0; $current * 100 / $max" | bc 2>/dev/null || echo 50))
-    card=$(brightnessctl -l 2>/dev/null | head -n1 | cut -d',' -f1 | cut -d'/' -f3 || echo 'auto')
 else
     backlight=50
     card="unknown"
@@ -87,25 +89,28 @@ run_rofi() {
 	echo -e "$option_1\n$option_2\n$option_3\n$option_4" | rofi_cmd
 }
 
-# Execute Command (try light, fallback to brightnessctl)
+# Execute Command (try brightnessctl, fallback to light)
 run_cmd() {
-    if command -v light &>/dev/null; then
-        _brightness_cmd() { light "$@"; }
-    elif command -v brightnessctl &>/dev/null; then
-        _brightness_cmd() { brightnessctl "$@"; }
-    else
-        notify-send -u critical "No brightness control found" "Install 'light' or 'brightnessctl'"
-        return 1
-    fi
-
-	if [[ "$1" == '--opt1' ]]; then
-		_brightness_cmd -A 5
-	elif [[ "$1" == '--opt2' ]]; then
-		_brightness_cmd -S 25%
-	elif [[ "$1" == '--opt3' ]]; then
-		_brightness_cmd -U 5%
-	elif [[ "$1" == '--opt4' ]]; then
+	if [[ "$1" == '--opt4' ]]; then
 		xfce4-power-manager-settings
+		return 0
+	fi
+
+	if command -v brightnessctl &>/dev/null; then
+		case "$1" in
+			--opt1) brightnessctl -c backlight set +5% ;;
+			--opt2) brightnessctl -c backlight set 25% ;;
+			--opt3) brightnessctl -c backlight set 5%- ;;
+		esac
+	elif command -v light &>/dev/null; then
+		case "$1" in
+			--opt1) light -A 5 ;;
+			--opt2) light -S 25 ;;
+			--opt3) light -U 5 ;;
+		esac
+	else
+		notify-send -u critical "No brightness control found" "Install 'brightnessctl' or 'light'"
+		return 1
 	fi
 }
 

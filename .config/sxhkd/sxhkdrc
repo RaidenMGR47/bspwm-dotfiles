@@ -29,7 +29,7 @@ super + e
 
 ## Launch Spotify
 super + shift + d
-	spotify
+	spotify-launcher
 
 super + shift + e
 	firefox --new-window https://www.youtube.com/
@@ -186,6 +186,12 @@ XF86AudioNext
 # Play/pause Spotify
 super + shift + a
 	playerctl -p spotify play-pause
+
+# Brightness
+XF86MonBrightnessUp
+	brightnessctl set +5%
+XF86MonBrightnessDown
+	brightnessctl set 5%-
 
 
 # Power

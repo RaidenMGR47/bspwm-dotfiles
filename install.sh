@@ -147,6 +147,48 @@ install_themes() {
     fi
 }
 
+filter_available() {
+    local pkg
+    for pkg in "$@"; do
+        if pacman -Si -- "$pkg" >/dev/null 2>&1; then
+            printf '%s\n' "$pkg"
+        else
+            log_warn "Not in official repos, skipping: $pkg" >&2
+        fi
+    done
+}
+
+enable_unit() {
+    local unit="$1"
+    if [ -d /run/systemd/system ]; then
+        sudo systemctl enable --now "$unit"
+    else
+        sudo systemctl enable "$unit"
+    fi
+}
+
+enable_services() {
+    if ! command -v systemctl >/dev/null 2>&1; then
+        return 0
+    fi
+
+    if enable_unit bluetooth.service 2>/dev/null; then
+        log_ok "Enabled bluetooth.service"
+    else
+        log_warn "Could not enable bluetooth.service automatically"
+    fi
+
+    if systemctl is-enabled --quiet systemd-networkd.service 2>/dev/null \
+        || systemctl is-enabled --quiet dhcpcd.service 2>/dev/null \
+        || systemctl is-enabled --quiet iwd.service 2>/dev/null; then
+        log_info "Another network service is already enabled; leaving NetworkManager.service untouched"
+    elif enable_unit NetworkManager.service 2>/dev/null; then
+        log_ok "Enabled NetworkManager.service"
+    else
+        log_warn "Could not enable NetworkManager.service automatically"
+    fi
+}
+
 install_packages() {
     local pacman_file="$DOTFILES_DIR/packages/pacman.txt"
     local aur_file="$DOTFILES_DIR/packages/aur.txt"
@@ -164,8 +206,14 @@ install_packages() {
     fi
 
     if [ "${#pacman_pkgs[@]}" -gt 0 ]; then
-        sudo pacman -S --needed --noconfirm "${pacman_pkgs[@]}"
-        log_ok "Official packages installed"
+        mapfile -t pacman_pkgs < <(filter_available "${pacman_pkgs[@]}")
+        if [ "${#pacman_pkgs[@]}" -gt 0 ]; then
+            sudo pacman -S --needed --noconfirm "${pacman_pkgs[@]}"
+            log_ok "Official packages installed"
+            enable_services
+        else
+            log_warn "No official packages available to install (if your sync DB is empty, run 'sudo pacman -Syu' first)"
+        fi
     fi
 
     if [ ! -f "$aur_file" ]; then
@@ -217,6 +265,7 @@ create_xinitrc() {
 
 [ -f "$HOME/.Xresources" ] && xrdb -merge "$HOME/.Xresources"
 
+export SXHKD_SHELL=/bin/sh
 exec bspwm
 EOF
 
