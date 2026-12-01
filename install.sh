@@ -147,11 +147,19 @@ install_themes() {
     fi
 }
 
+sync_databases() {
+    log_info "Synchronizing pacman databases..."
+    sudo pacman -Sy --noconfirm
+}
+
 filter_available() {
     local available
     available="$(pacman -Slq 2>/dev/null || true)"
+
     if [ -z "$available" ]; then
-        log_warn "Pacman sync databases appear empty; run 'sudo pacman -Syu' first." >&2
+        log_warn "Pacman sync databases are empty even after sync. Cannot filter packages."
+        # Pass all packages through and let pacman handle errors
+        printf '%s\n' "$@"
         return 0
     fi
 
@@ -213,6 +221,7 @@ install_packages() {
     fi
 
     if [ "${#pacman_pkgs[@]}" -gt 0 ]; then
+        sync_databases
         mapfile -t pacman_pkgs < <(filter_available "${pacman_pkgs[@]}")
         if [ "${#pacman_pkgs[@]}" -gt 0 ]; then
             sudo pacman -S --needed --noconfirm "${pacman_pkgs[@]}"
