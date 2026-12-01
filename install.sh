@@ -147,32 +147,6 @@ install_themes() {
     fi
 }
 
-sync_databases() {
-    log_info "Synchronizing pacman databases..."
-    sudo pacman -Sy --noconfirm
-}
-
-filter_available() {
-    local available
-    available="$(pacman -Slq 2>/dev/null || true)"
-
-    if [ -z "$available" ]; then
-        log_warn "Pacman sync databases are empty even after sync. Cannot filter packages."
-        # Pass all packages through and let pacman handle errors
-        printf '%s\n' "$@"
-        return 0
-    fi
-
-    local pkg
-    for pkg in "$@"; do
-        if printf '%s\n' "$available" | grep -Fxq -- "$pkg"; then
-            printf '%s\n' "$pkg"
-        else
-            log_warn "Not in official repos, skipping: $pkg" >&2
-        fi
-    done
-}
-
 enable_unit() {
     local unit="$1"
     if [ -d /run/systemd/system ]; then
@@ -217,19 +191,13 @@ install_packages() {
 
     local -a pacman_pkgs=()
     if [ -f "$pacman_file" ]; then
-        mapfile -t pacman_pkgs < <(grep -vE '^[[:space:]]*(#|$)' "$pacman_file")
+        mapfile -t pacman_pkgs < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$pacman_file")
     fi
 
     if [ "${#pacman_pkgs[@]}" -gt 0 ]; then
-        sync_databases
-        mapfile -t pacman_pkgs < <(filter_available "${pacman_pkgs[@]}")
-        if [ "${#pacman_pkgs[@]}" -gt 0 ]; then
-            sudo pacman -S --needed --noconfirm "${pacman_pkgs[@]}"
-            log_ok "Official packages installed"
-            enable_services
-        else
-            log_warn "No official packages available to install (if your sync DB is empty, run 'sudo pacman -Syu' first)"
-        fi
+        sudo pacman -Syu --needed --noconfirm "${pacman_pkgs[@]}"
+        log_ok "Official packages installed"
+        enable_services
     fi
 
     if [ ! -f "$aur_file" ]; then
@@ -237,7 +205,7 @@ install_packages() {
     fi
 
     local -a aur_pkgs=()
-    mapfile -t aur_pkgs < <(grep -vE '^[[:space:]]*(#|$)' "$aur_file")
+    mapfile -t aur_pkgs < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$aur_file")
 
     if [ "${#aur_pkgs[@]}" -eq 0 ]; then
         return 0
