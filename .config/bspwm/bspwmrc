@@ -3,23 +3,122 @@
 # Start sxhkd
 pgrep -x sxhkd > /dev/null || sxhkd &
 
-# Detect connected monitors and configure them
-# This replaces the hardcoded xrandr line
-MONITORS=$(xrandr --query | grep " connected" | cut -d' ' -f1)
-MONITOR_COUNT=$(printf '%s\n' "$MONITORS" | grep -c .)
+# Detect connected monitors and configure their native resolution
+# Works with automatic DDC EDID, kernel-injected EDID (drm.edid_firmware),
+# or explicit --monitor overrides saved by install.sh.
+XRANDR_INFO=$(xrandr --query 2>/dev/null || true)
+MONITORS=$(printf '%s\n' "$XRANDR_INFO" | awk '$2 == "connected" { print $1 }')
+MONITOR_COUNT=$(printf '%s\n' "$MONITORS" | grep -c . || true)
+
+# Prints "MODE|RATE" (either may be empty) for a given xrandr output name
+resolve_output_mode() {
+    out="$1"
+    mode=""
+    rate=""
+    drm_alt=$(printf '%s' "$out" | sed 's/^HDMI-\([0-9]\)/HDMI-A-\1/; s/^Virtual\([0-9]\)/Virtual-\1/')
+
+    # 1. Saved preference/detection from install.sh
+    if [ -r "$HOME/.config/bspwm-monitors.conf" ]; then
+        saved=$(grep -E "^(${out}|${drm_alt})\|" "$HOME/.config/bspwm-monitors.conf" 2>/dev/null | head -n1 || true)
+        if [ -n "$saved" ]; then
+            mode=$(printf '%s' "$saved" | cut -d'|' -f2)
+            rate=$(printf '%s' "$saved" | cut -d'|' -f3)
+        fi
+    fi
+
+    # 2. Live preferred mode ('+') reported by xrandr (DDC EDID or injected EDID)
+    if [ -z "$mode" ]; then
+        mode=$(printf '%s\n' "$XRANDR_INFO" | awk -v o="$out" '
+            $1 == o && $2 == "connected" { in_out=1; next }
+            in_out && /^[^[:space:]]/ { exit }
+            in_out && /\+/ { print $1; exit }
+        ')
+    fi
+
+    # 3. Fallback: first mode in /sys/class/drm for this connector
+    if [ -z "$mode" ]; then
+        for mfile in /sys/class/drm/card*-"$out"/modes /sys/class/drm/card*-"$drm_alt"/modes; do
+            if [ -r "$mfile" ]; then
+                mode=$(head -n1 "$mfile" 2>/dev/null | tr -d '[:space:]')
+                [ -n "$mode" ] && break
+            fi
+        done
+    fi
+
+    printf '%s|%s' "$mode" "$rate"
+}
+
+# Ensures a mode exists on an output (using cvt if --monitor forced an unadvertised mode)
+ensure_xrandr_mode() {
+    out="$1"
+    mode="$2"
+    rate="$3"
+
+    has_mode=$(printf '%s\n' "$XRANDR_INFO" | awk -v o="$out" -v m="$mode" '
+        $1 == o && $2 == "connected" { in_out=1; next }
+        in_out && /^[^[:space:]]/ { exit }
+        in_out && $1 == m { print "yes"; exit }
+    ')
+    if [ "$has_mode" = "yes" ]; then
+        printf '%s' "$mode"
+        return 0
+    fi
+
+    if command -v cvt >/dev/null 2>&1; then
+        w=${mode%x*}
+        h=${mode#*x}
+        r=${rate:-60}
+        modeline=$(cvt "$w" "$h" "$r" 2>/dev/null | awk '/^Modeline / { $1=""; sub(/^ /, ""); gsub(/"/, ""); print; exit }')
+        if [ -n "$modeline" ]; then
+            modename=$(printf '%s' "$modeline" | awk '{ print $1 }')
+            # shellcheck disable=SC2086
+            xrandr --newmode $modeline 2>/dev/null || true
+            xrandr --addmode "$out" "$modename" 2>/dev/null || true
+            printf '%s' "$modename"
+            return 0
+        fi
+    fi
+
+    return 1
+}
+
+apply_output_mode() {
+    out="$1"
+    is_primary="$2"
+    pos_args="$3"
+
+    resolved=$(resolve_output_mode "$out")
+    mode=$(printf '%s' "$resolved" | cut -d'|' -f1)
+    rate=$(printf '%s' "$resolved" | cut -d'|' -f2)
+
+    args="--output $out"
+    [ "$is_primary" = "1" ] && args="$args --primary"
+
+    if [ -n "$mode" ] && applied_mode=$(ensure_xrandr_mode "$out" "$mode" "$rate"); then
+        args="$args --mode $applied_mode"
+        [ -n "$rate" ] && [ "$applied_mode" = "$mode" ] && args="$args --rate $rate"
+    else
+        args="$args --auto"
+    fi
+
+    [ -n "$pos_args" ] && args="$args $pos_args"
+    # shellcheck disable=SC2086
+    xrandr $args
+}
 
 if [ "$MONITOR_COUNT" -ge 2 ]; then
     # Two or more monitors: use first as primary, second to the left
-    PRIMARY=$(echo "$MONITORS" | head -n1)
-    SECONDARY=$(echo "$MONITORS" | head -n2 | tail -n1)
-    xrandr --output "$PRIMARY" --primary --auto --output "$SECONDARY" --auto --left-of "$PRIMARY"
+    PRIMARY=$(printf '%s\n' "$MONITORS" | head -n1)
+    SECONDARY=$(printf '%s\n' "$MONITORS" | head -n2 | tail -n1)
+    apply_output_mode "$PRIMARY" 1 ""
+    apply_output_mode "$SECONDARY" 0 "--left-of $PRIMARY"
     # Assign desktops: 1-10 on primary, 11-20 on secondary
     bspc monitor "$PRIMARY" -d 1 2 3 4 5 6 7 8 9 0
     bspc monitor "$SECONDARY" -d 11 12 13 14 15 16 17 18 19 20
 elif [ "$MONITOR_COUNT" -eq 1 ]; then
     # Single monitor
-    PRIMARY=$(echo "$MONITORS" | head -n1)
-    xrandr --output "$PRIMARY" --primary --auto
+    PRIMARY=$(printf '%s\n' "$MONITORS" | head -n1)
+    apply_output_mode "$PRIMARY" 1 ""
     bspc monitor "$PRIMARY" -d 1 2 3 4 5 6 7 8 9 0
 else
     # Fallback: let bspwm handle it

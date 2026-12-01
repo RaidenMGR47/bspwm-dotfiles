@@ -22,7 +22,6 @@ bspwm-dotfiles/
 │   ├── gtk-3.0/
 │   ├── gtk-4.0/
 │   ├── kitty/               # Alternative terminal
-│   ├── neofetch/            # Optional system info config
 │   ├── nvim/                # Neovim (lazy.nvim, LSP, Treesitter)
 │   ├── picom/               # Compositor
 │   ├── polybar/             # Bar + optional Spotify scripts
@@ -44,6 +43,7 @@ bspwm-dotfiles/
 │   └── Zafiro-Nord-Dark-Black.tar.xz
 ├── install.sh
 ├── uninstall.sh
+├── verify.sh
 └── README.md
 ```
 
@@ -72,14 +72,15 @@ needs to install packages.
 
 ### Installer options
 
-| Option          | What it does                                                        |
-|-----------------|---------------------------------------------------------------------|
-| `--full`        | Configs + themes + packages + `~/.xinitrc`                          |
-| `--configs`     | Symlink `.config/*` into `~/.config` and create `~/.xinitrc`        |
-| `--bluetooth`   | Install the optional `bt_connect.sh` CLI helper in `~/.local/bin`   |
-| `--themes`      | Install the GTK theme into `~/.themes` and icons into `~/.icons`    |
-| `--packages`    | Install `packages/pacman.txt` and, with yay/paru, `packages/aur.txt`|
-| `--help`        | Show usage                                                          |
+| Option                | What it does                                                        |
+|-----------------------|---------------------------------------------------------------------|
+| `--full`              | Configs + monitors + themes + packages + `~/.xinitrc`               |
+| `--configs`           | Symlink `.config/*`, detect monitors, and create `~/.xinitrc`       |
+| `--bluetooth`         | Install the optional `bt_connect.sh` CLI helper in `~/.local/bin`   |
+| `--themes`            | Install the GTK theme into `~/.themes` and icons into `~/.icons`    |
+| `--packages`          | Install `packages/pacman.txt` and, with yay/paru, `packages/aur.txt`|
+| `--monitor OUT:WxH[@R]`| Force a monitor resolution (repeatable), e.g. `DVI-I-1:1366x768@60`|
+| `--help`              | Show usage                                                          |
 
 Options can be combined, for example `./install.sh --full --bluetooth` or
 `./install.sh --configs --bluetooth`. The Bluetooth CLI helper is never installed
@@ -111,6 +112,19 @@ yay  -S --needed - < <(grep -vE '^[[:space:]]*(#|$)' packages/aur.txt)
 `install.sh --configs` also writes a minimal `~/.xinitrc` that only loads
 Xresources and runs `exec bspwm`. Autostart lives in `.config/bspwm/bspwmrc`
 (sxhkd, picom, polybar, wallpaper) so nothing is started twice.
+
+---
+
+## Verification
+
+Run `./verify.sh` after installing to verify all packages in
+`packages/pacman.txt`, symlinks, themes, systemd services, and monitor/EDID
+detection:
+
+```bash
+./verify.sh                  # prints report and saves ~/bspwm-verify-report.txt
+./verify.sh --no-file        # terminal output only
+```
 
 ---
 
@@ -274,9 +288,12 @@ The GTK theme folder **must keep its exact name**,
 
 - **Wallpaper**: replace `.config/bspwm/Wallpaper6.jpg` with your own image and
   keep the filename, or edit the `feh` line in `.config/bspwm/bspwmrc`.
-- **Monitors**: `bspwmrc` detects connected outputs with `xrandr` and handles
-  one or two monitors automatically. It calls `--auto`, so it uses whatever
-  mode Xorg already reports; it does not read EDID or DDC itself.
+- **Monitors**: `install.sh` automatically detects connected outputs and their
+  native resolution from `/sys/class/drm` (both automatic DDC EDID and
+  kernel-injected EDID like `drm.edid_firmware`) or `xrandr`, saving them to
+  `~/.config/bspwm-monitors.conf`. `bspwmrc` applies the native mode on one or
+  two monitors (and can inject an unadvertised mode via `cvt` if you pass
+  `--monitor OUTPUT:WxH[@RATE]`).
 - **Bar**: colors and modules are in `.config/polybar/config.ini`.
 - **Rofi**: colors in `.config/rofi/colors/`, styles in each `type-*` folder.
 - **Firefox chrome**: copy `extras/firefox/userChrome.css` into your Firefox
