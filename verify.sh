@@ -220,12 +220,27 @@ done
 section "Systemd Services"
 if command -v systemctl >/dev/null 2>&1; then
     for svc in bluetooth.service NetworkManager.service; do
-        enabled="$(systemctl is-enabled "$svc" 2>/dev/null || echo disabled)"
-        active="$(systemctl is-active "$svc" 2>/dev/null || echo inactive)"
+        enabled="$(systemctl is-enabled "$svc" 2>/dev/null | head -n1 || true)"
+        active="$(systemctl is-active "$svc" 2>/dev/null | head -n1 || true)"
+        enabled="${enabled:-disabled}"
+        active="${active:-inactive}"
         if [ "$enabled" = "enabled" ] && [ "$active" = "active" ]; then
-            ok "$svc (enabled, active)"
-        elif [ "$enabled" = "enabled" ]; then
-            warn "$svc (enabled, $active)"
+            ok "$svc ($enabled, $active)"
+        elif [ "$svc" = "bluetooth.service" ] && [ "$enabled" = "enabled" ] && [ ! -d /sys/class/bluetooth ]; then
+            info "$svc (enabled, inactive: no Bluetooth adapter detected)"
+        elif [ "$svc" = "NetworkManager.service" ] && [ "$enabled" != "enabled" ]; then
+            alt_net=""
+            for alt in systemd-networkd.service dhcpcd.service iwd.service; do
+                if systemctl is-active --quiet "$alt" 2>/dev/null || systemctl is-enabled --quiet "$alt" 2>/dev/null; then
+                    alt_net="$alt"
+                    break
+                fi
+            done
+            if [ -n "$alt_net" ]; then
+                info "$svc ($enabled, $active; network managed by $alt_net)"
+            else
+                warn "$svc ($enabled, $active)"
+            fi
         else
             warn "$svc ($enabled, $active)"
         fi
