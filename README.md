@@ -43,6 +43,7 @@ bspwm-dotfiles/
 │   └── Zafiro-Nord-Dark-Black.tar.xz
 ├── install.sh
 ├── uninstall.sh
+├── update.sh
 ├── verify.sh
 └── README.md
 ```
@@ -124,6 +125,19 @@ detection:
 ```bash
 ./verify.sh                  # prints report and saves ~/bspwm-verify-report.txt
 ./verify.sh --no-file        # terminal output only
+```
+
+---
+
+## Update
+
+Run `./update.sh` to update the repository to the latest commit on `origin`:
+
+```bash
+./update.sh                  # fetch and fast-forward to latest commit
+./update.sh --apply          # update repo and re-apply configs/monitors
+./update.sh --full           # update repo and run ./install.sh --full
+./update.sh --reset          # discard local tracked changes and match origin
 ```
 
 ---
